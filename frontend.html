@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能旅行规划助手</title>
+    <link rel="stylesheet" href="https://cdn.staticfile.org/element-plus/2.4.4/index.css" />
+    <script src="https://cdn.staticfile.org/vue/3.3.11/vue.global.prod.js"></script>
+    <script src="https://cdn.staticfile.org/element-plus/2.4.4/index.full.min.js"></script>
+    <script src="https://cdn.staticfile.org/element-plus-icons-vue/2.3.1/index.iife.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1e293b 100%);
+            min-height: 100vh;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            padding: 20px;
+            color: #e2e8f0;
+        }
+
+        /* ============ Scrollbar ============ */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+
+        /* ============ Layout ============ */
+        .app-container { max-width: 1440px; margin: 0 auto; }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 28px;
+            margin-bottom: 20px;
+            background: rgba(255,255,255,0.06);
+            backdrop-filter: blur(16px);
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .header-left { display: flex; align-items: center; gap: 14px; }
+        .header-logo { font-size: 28px; }
+        .header h1 {
+            font-size: 22px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header-right { display: flex; gap: 12px; align-items: center; }
+        .health-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            animation: pulse 2s infinite;
+        }
+        .health-dot.online { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
+        .health-dot.offline { background: #f87171; box-shadow: 0 0 8px #f87171; animation: none; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* ============ Tabs ============ */
+        .tab-nav {
+            display: flex;
+            gap: 4px;
+            padding: 6px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 14px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            white-space: nowrap;
+        }
+        .tab-btn:hover { color: #e2e8f0; background: rgba(255,255,255,0.05); }
+        .tab-btn.active {
+            background: rgba(99,102,241,0.3);
+            color: #a5b4fc;
+            font-weight: 600;
+            box-shadow: 0 4px 12px rgba(99,102,241,0.2);
+        }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* ============ Cards ============ */
+        .card {
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 20px;
+        }
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            color: #e2e8f0;
+            margin-bottom: 22px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .card-header .icon { font-size: 22px; }
+
+        /* ============ Form ============ */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+        .form-item { margin-bottom: 4px; }
+        .form-item.full { grid-column: 1 / -1; }
+        .form-label {
+            display: block;
+            font-size: 13px;
+            color: #94a3b8;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        /* ============ Trip Planning Layout ============ */
+        .trip-layout {
+            display: grid;
+            grid-template-columns: 420px 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        .btn-generate {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 12px;
+            margin-top: 8px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6) !important;
+            border: none !important;
+            color: white !important;
+            transition: all 0.3s;
+            letter-spacing: 1px;
+        }
+        .btn-generate:hover {
+            box-shadow: 0 8px 24px rgba(99,102,241,0.4);
+            transform: translateY(-1px);
+        }
+
+        /* ============ Trip Result ============ */
+        .result-area { min-height: 600px; }
+
+        .trip-summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .summary-item {
+            background: rgba(255,255,255,0.06);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        .summary-value {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #818cf8, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .summary-label { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+
+        /* ============ Day Plan ============ */
+        .day-plan {
+            background: rgba(255,255,255,0.04);
+            border-radius: 14px;
+            margin-bottom: 16px;
+            border: 1px solid rgba(255,255,255,0.06);
+            overflow: hidden;
+            transition: all 0.3s;
+        }
+        .day-plan:hover { border-color: rgba(99,102,241,0.3); }
+
+        .day-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.2s;
+        }
+        .day-header:hover { background: rgba(255,255,255,0.03); }
+        .day-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .day-body { padding: 0 20px 20px 20px; }
+
+        /* ============ Timeline ============ */
+        .timeline { position: relative; padding-left: 28px; }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 10px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: rgba(99,102,241,0.3);
+        }
+        .timeline-item {
+            position: relative;
+            margin-bottom: 18px;
+            background: rgba(99,102,241,0.08);
+            border-radius: 10px;
+            padding: 14px 16px;
+            border: 1px solid rgba(99,102,241,0.1);
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -24px;
+            top: 20px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #6366f1;
+            border: 2px solid #818cf8;
+        }
+        .timeline-item.meal::before { background: #10b981; border-color: #34d399; }
+        .timeline-item.hotel::before { background: #f59e0b; border-color: #fbbf24; }
+        .timeline-time {
+            font-size: 12px;
+            color: #818cf8;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        .timeline-name {
+            font-size: 15px;
+            font-weight: 600;
+            color: #e2e8f0;
+            margin-bottom: 4px;
+        }
+        .timeline-detail {
+            font-size: 13px;
+            color: #94a3b8;
+            line-height: 1.5;
+        }
+
+        /* ============ Weather ============ */
+        .weather-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .weather-card {
+            background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.2));
+            border-radius: 14px;
+            padding: 18px 14px;
+            text-align: center;
+            border: 1px solid rgba(99,102,241,0.2);
+        }
+        .weather-date { font-size: 13px; color: #94a3b8; margin-bottom: 8px; }
+        .weather-icon { font-size: 32px; margin-bottom: 8px; }
+        .weather-desc { font-size: 14px; color: #e2e8f0; font-weight: 500; }
+        .weather-temp {
+            font-size: 16px; font-weight: 700; margin-top: 6px;
+            background: linear-gradient(135deg, #f59e0b, #ef4444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* ============ Budget ============ */
+        .budget-section {
+            background: linear-gradient(135deg, rgba(239,68,68,0.1), rgba(245,158,11,0.1));
+            border-radius: 14px;
+            padding: 20px;
+            border: 1px solid rgba(239,68,68,0.2);
+        }
+        .budget-title {
+            font-size: 17px; font-weight: 600; color: #fbbf24;
+            margin-bottom: 16px;
+            display: flex; align-items: center; gap: 8px;
+        }
+        .budget-bar-item { margin-bottom: 12px; }
+        .budget-bar-label {
+            display: flex; justify-content: space-between;
+            font-size: 13px; color: #94a3b8; margin-bottom: 4px;
+        }
+        .budget-bar-track {
+            height: 8px; background: rgba(255,255,255,0.1);
+            border-radius: 4px; overflow: hidden;
+        }
+        .budget-bar-fill {
+            height: 100%; border-radius: 4px; transition: width 0.6s ease;
+        }
+        .budget-bar-fill.attractions { background: linear-gradient(90deg, #6366f1, #818cf8); }
+        .budget-bar-fill.hotels { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+        .budget-bar-fill.meals { background: linear-gradient(90deg, #10b981, #34d399); }
+        .budget-bar-fill.transport { background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+        .budget-total {
+            font-size: 20px; font-weight: 700; text-align: right; margin-top: 12px;
+            color: #fbbf24;
+        }
+
+        /* ============ POI Results ============ */
+        .poi-card {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 10px;
+            display: flex;
+            gap: 14px;
+            align-items: flex-start;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+        .poi-card:hover {
+            background: rgba(99,102,241,0.08);
+            border-color: rgba(99,102,241,0.2);
+        }
+        .poi-card-icon {
+            width: 42px; height: 42px;
+            border-radius: 10px;
+            background: rgba(99,102,241,0.2);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; flex-shrink: 0;
+        }
+        .poi-card-info { flex: 1; min-width: 0; }
+        .poi-card-name { font-size: 15px; font-weight: 600; color: #e2e8f0; margin-bottom: 4px; }
+        .poi-card-addr { font-size: 12px; color: #94a3b8; }
+        .poi-card-type { font-size: 12px; color: #818cf8; margin-top: 4px; }
+
+        /* ============ Route Result ============ */
+        .route-result {
+            background: rgba(16,185,129,0.08);
+            border: 1px solid rgba(16,185,129,0.15);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 16px;
+        }
+        .route-stat {
+            display: flex; gap: 20px; flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        .route-stat-item {
+            text-align: center;
+            background: rgba(255,255,255,0.04);
+            border-radius: 10px;
+            padding: 14px 20px;
+            min-width: 100px;
+        }
+        .route-stat-value {
+            font-size: 22px; font-weight: 700;
+            color: #34d399;
+        }
+        .route-stat-label { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+        /* ============ Empty / Loading ============ */
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+        }
+        .empty-state-text { color: #64748b; font-size: 15px; margin-top: 16px; }
+        .empty-state-sub { color: #475569; font-size: 13px; margin-top: 6px; }
+
+        /* ============ History ============ */
+        .history-item {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px 16px;
+            background: rgba(255,255,255,0.04);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .history-item:hover {
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(99,102,241,0.2);
+        }
+        .history-city { font-size: 15px; font-weight: 600; color: #e2e8f0; }
+        .history-date { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+
+        /* ============ Element Plus Overrides ============ */
+        .el-input__wrapper, .el-textarea__inner, .el-select .el-input__wrapper {
+            background: rgba(255,255,255,0.06) !important;
+            border: 1px solid rgba(255,255,255,0.12) !important;
+            border-radius: 10px !important;
+            box-shadow: none !important;
+            transition: all 0.2s;
+        }
+        .el-input__wrapper:hover, .el-textarea__inner:hover {
+            border-color: rgba(99,102,241,0.4) !important;
+        }
+        .el-input__wrapper.is-focus, .el-textarea__inner:focus {
+            border-color: #6366f1 !important;
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.15) !important;
+        }
+        .el-input__inner, .el-textarea__inner {
+            color: #e2e8f0 !important;
+        }
+        .el-input__inner::placeholder, .el-textarea__inner::placeholder {
+            color: #475569 !important;
+        }
+        .el-tag { border-radius: 8px !important; font-weight: 500; }
+        .el-tag--default { background: rgba(255,255,255,0.08) !important; color: #94a3b8 !important; border-color: rgba(255,255,255,0.1) !important; }
+        .el-select-dropdown, .el-picker__popper, .el-popper {
+            background: #1e293b !important;
+            border: 1px solid rgba(255,255,255,0.1) !important;
+        }
+        .el-select-dropdown__item {
+            color: #94a3b8 !important;
+        }
+        .el-select-dropdown__item.hover, .el-select-dropdown__item:hover {
+            background: rgba(99,102,241,0.15) !important;
+            color: #e2e8f0 !important;
+        }
+        .el-select-dropdown__item.selected {
+            color: #a5b4fc !important;
+            font-weight: 600;
+        }
+        .el-descriptions {
+            background: rgba(255,255,255,0.04) !important;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .el-descriptions__label {
+            background: rgba(255,255,255,0.04) !important;
+            color: #94a3b8 !important;
+        }
+        .el-descriptions__content {
+            color: #e2e8f0 !important;
+        }
+
+        /* ============ Responsive ============ */
+        @media (max-width: 960px) {
+            .trip-layout { grid-template-columns: 1fr; }
+            .trip-summary { grid-template-columns: repeat(2, 1fr); }
+            .form-grid { grid-template-columns: 1fr; }
+            .header { flex-direction: column; gap: 12px; }
+            .tab-btn { font-size: 13px; padding: 10px 12px; }
+        }
+        @media (max-width: 600px) {
+            body { padding: 10px; }
+            .tab-nav { flex-wrap: wrap; }
+            .tab-btn { flex: none; }
+            .trip-summary { grid-template-columns: 1fr 1fr; }
+            .weather-grid { grid-template-columns: 1fr 1fr; }
+            .route-stat { flex-direction: column; }
+        }
+
+        /* ============ Animations ============ */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-in { animation: fadeInUp 0.4s ease-out; }
+
+        @keyframes shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .shimmer {
+            background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.04) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        .loading-skeleton {
+            height: 60px; border-radius: 10px; margin-bottom: 12px;
+        }
+
+        /* ============ Tooltip ============ */
+        .info-badge {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 8px; border-radius: 6px;
+            font-size: 12px; font-weight: 500;
+        }
+        .badge-highlight { background: rgba(239,68,68,0.15); color: #fca5a5; }
+        .badge-recommend { background: rgba(16,185,129,0.15); color: #6ee7b7; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <!-- 顶部栏 -->
+            <div class="header">
+                <div class="header-left">
+                    <span class="header-logo">🌍</span>
+                    <h1>智能旅行规划助手</h1>
+                </div>
+                <div class="header-right">
+                    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #94a3b8;">
+                        <span class="health-dot" :class="isHealthy ? 'online' : 'offline'"></span>
+                        {{ isHealthy ? '服务运行中' : '服务已断开' }}
+                    </div>
+                    <el-button size="small" plain @click="checkHealth" style="--el-button-bg-color: rgba(255,255,255,0.08); --el-button-border-color: rgba(255,255,255,0.12); --el-button-text-color: #94a3b8;">
+                        🔄 刷新
+                    </el-button>
+                </div>
+            </div>
+
+            <!-- 标签导航 -->
+            <div class="tab-nav">
+                <button class="tab-btn" :class="{ active: activeTab === 'plan' }" @click="activeTab = 'plan'">
+                    ✈️ 行程规划
+                </button>
+                <button class="tab-btn" :class="{ active: activeTab === 'poi' }" @click="activeTab = 'poi'">
+                    📍 POI 搜索
+                </button>
+                <button class="tab-btn" :class="{ active: activeTab === 'route' }" @click="activeTab = 'route'">
+                    🗺️ 路线规划
+                </button>
+                <button class="tab-btn" :class="{ active: activeTab === 'weather' }" @click="activeTab = 'weather'">
+                    🌤️ 天气查询
+                </button>
+                <button class="tab-btn" :class="{ active: activeTab === 'history' }" @click="activeTab = 'history'">
+                    📋 历史记录
+                </button>
+            </div>
+
+            <!-- 行程规划 -->
+            <div class="tab-content" :class="{ active: activeTab === 'plan' }">
+                <div class="trip-layout">
+                    <div>
+                        <div class="card animate-in" style="position: sticky; top: 20px;">
+                            <div class="card-header"><span class="icon">⚙️</span> 行程参数配置</div>
+
+                            <div class="form-grid">
+                                <div class="form-item full">
+                                    <label class="form-label">目的地城市 <span style="color: #f87171;">*</span></label>
+                                    <el-input v-model="form.city" placeholder="输入城市名称，如：北京、杭州" clearable size="large" />
+                                </div>
+                                <div class="form-item">
+                                    <label class="form-label">开始日期 <span style="color: #f87171;">*</span></label>
+                                    <el-date-picker
+                                        v-model="form.start_date" type="date" placeholder="选择日期"
+                                        format="YYYY-MM-DD" value-format="YYYY-MM-DD"
+                                        style="width: 100%" size="large"
+                                    />
+                                </div>
+                                <div class="form-item">
+                                    <label class="form-label">结束日期 <span style="color: #f87171;">*</span></label>
+                                    <el-date-picker
+                                        v-model="form.end_date" type="date" placeholder="选择日期"
+                                        format="YYYY-MM-DD" value-format="YYYY-MM-DD"
+                                        style="width: 100%" size="large"
+                                    />
+                                </div>
+                                <div class="form-item">
+                                    <label class="form-label">旅行天数</label>
+                                    <el-input-number v-model="form.travel_days" :min="1" :max="30" style="width: 100%" size="large" />
+                                </div>
+                                <div class="form-item">
+                                    <label class="form-label">交通方式</label>
+                                    <el-select v-model="form.transportation" placeholder="选择" style="width: 100%" size="large">
+                                        <el-option label="🚇 公共交通" value="公共交通" />
+                                        <el-option label="🚗 自驾" value="自驾" />
+                                        <el-option label="🚶 步行" value="步行" />
+                                        <el-option label="🚕 打车" value="打车" />
+                                    </el-select>
+                                </div>
+                                <div class="form-item full">
+                                    <label class="form-label">住宿偏好</label>
+                                    <el-select v-model="form.accommodation" placeholder="选择住宿偏好" style="width: 100%" size="large">
+                                        <el-option label="经济型酒店" value="经济型酒店" />
+                                        <el-option label="舒适型酒店" value="舒适型酒店" />
+                                        <el-option label="高档型酒店" value="高档型酒店" />
+                                        <el-option label="青年旅舍" value="青年旅舍" />
+                                        <el-option label="民宿" value="民宿" />
+                                    </el-select>
+                                </div>
+                                <div class="form-item full">
+                                    <label class="form-label">旅行偏好</label>
+                                    <el-select v-model="form.preferences" multiple placeholder="选择偏好标签" style="width: 100%" size="large">
+                                        <el-option label="🏛️ 历史文化" value="历史文化" />
+                                        <el-option label="🏔️ 自然风光" value="自然风光" />
+                                        <el-option label="🍜 美食探店" value="美食" />
+                                        <el-option label="🛍️ 购物娱乐" value="购物娱乐" />
+                                        <el-option label="👨‍👩‍👧 亲子游" value="亲子游" />
+                                        <el-option label="🏛️ 博物馆" value="博物馆" />
+                                        <el-option label="🌳 公园" value="公园" />
+                                        <el-option label="🙏 宗教古迹" value="宗教古迹" />
+                                    </el-select>
+                                </div>
+                                <div class="form-item full">
+                                    <label class="form-label">额外要求</label>
+                                    <el-input
+                                        v-model="form.free_text_input" type="textarea" :rows="3"
+                                        placeholder="例如：多安排博物馆、避免太累的行程、需要无障碍设施…"
+                                    />
+                                </div>
+                            </div>
+
+                            <el-button @click="generatePlan" :loading="loading" class="btn-generate" size="large">
+                                ✨ 生成智能行程
+                            </el-button>
+                        </div>
+                    </div>
+
+                    <!-- 结果区 -->
+                    <div class="card result-area animate-in">
+                        <div class="card-header"><span class="icon">📊</span> 行程规划结果</div>
+
+                        <div v-if="loading" class="empty-state">
+                            <svg width="80" height="80" viewBox="0 0 80 80" style="opacity:0.6;">
+                                <circle cx="40" cy="40" r="30" fill="none" stroke="#6366f1" stroke-width="3" stroke-dasharray="150" stroke-dashoffset="0">
+                                    <animateTransform attributeName="transform" type="rotate" from="0 40 40" to="360 40 40" dur="2s" repeatCount="indefinite"/>
+                                </circle>
+                            </svg>
+                            <div class="empty-state-text">🤖 AI 正在为您规划专属旅行方案…</div>
+                            <div class="empty-state-sub">正在搜索景点、查询天气、匹配酒店，请稍候</div>
+                        </div>
+
+                        <div v-else-if="planResult">
+                            <!-- 概览 -->
+                            <div class="trip-summary">
+                                <div class="summary-item">
+                                    <div class="summary-value">{{ planResult.city }}</div>
+                                    <div class="summary-label">目的地</div>
+                                </div>
+                                <div class="summary-item">
+                                    <div class="summary-value">{{ planResult.days ? planResult.days.length : planResult.travel_days }}</div>
+                                    <div class="summary-label">旅行天数</div>
+                                </div>
+                                <div class="summary-item">
+                                    <div class="summary-value">{{ totalAttractions }}</div>
+                                    <div class="summary-label">景点数量</div>
+                                </div>
+                                <div class="summary-item">
+                                    <div class="summary-value" style="font-size: 20px;">{{ formatDate(planResult.start_date) }} — {{ formatDate(planResult.end_date) }}</div>
+                                    <div class="summary-label">日期范围</div>
+                                </div>
+                            </div>
+
+                            <!-- 天气 -->
+                            <div v-if="planResult.weather_info && planResult.weather_info.length > 0" class="weather-grid">
+                                <div v-for="(w, idx) in planResult.weather_info" :key="idx" class="weather-card animate-in" :style="{ animationDelay: idx * 0.1 + 's' }">
+                                    <div class="weather-date">{{ w.date }}</div>
+                                    <div class="weather-icon">{{ getWeatherIcon(w.day_weather) }}</div>
+                                    <div class="weather-desc">{{ w.day_weather || '晴' }}</div>
+                                    <div class="weather-temp">{{ w.day_temp }}° / {{ w.night_temp }}°</div>
+                                </div>
+                            </div>
+
+                            <!-- 每日行程 -->
+                            <div v-for="(day, idx) in (planResult.days || [])" :key="idx" class="day-plan animate-in" :style="{ animationDelay: idx * 0.08 + 's' }">
+                                <div class="day-header" @click="toggleDay(idx)">
+                                    <div class="day-title">
+                                        <span>📅</span>
+                                        <span>第 {{ day.day_index + 1 }} 天</span>
+                                        <span style="font-weight: 400; color: #94a3b8; font-size: 14px;">{{ day.date }}</span>
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 10px;">
+                                        <el-tag size="small" type="info" effect="dark">{{ day.transportation || '公共交通' }}</el-tag>
+                                        <span style="color: #94a3b8; transition: transform 0.3s;" :style="{ transform: expandedDays[idx] ? 'rotate(180deg)' : '' }">▼</span>
+                                    </div>
+                                </div>
+                                <div v-show="expandedDays[idx]" class="day-body">
+                                    <div class="timeline">
+                                        <!-- 景点 -->
+                                        <div v-for="(attr, aidx) in day.attractions" :key="'a'+aidx" class="timeline-item">
+                                            <div class="timeline-time">{{ getTimeSlot(aidx) }}</div>
+                                            <div class="timeline-name">{{ attr.name }}</div>
+                                            <div class="timeline-detail">
+                                                <div>📍 {{ attr.address }}</div>
+                                                <div>⏱️ 建议游览 {{ attr.visit_duration }} 分钟</div>
+                                                <div v-if="attr.ticket_price">🎫 门票 ¥{{ attr.ticket_price }}</div>
+                                                <div v-if="attr.description" style="color: #64748b; margin-top: 4px;">{{ attr.description }}</div>
+                                            </div>
+                                        </div>
+                                        <!-- 餐饮 -->
+                                        <div v-for="(meal, midx) in day.meals" :key="'m'+midx" class="timeline-item meal">
+                                            <div class="timeline-time" style="color: #34d399;">{{ getMealLabel(meal.type) }}</div>
+                                            <div class="timeline-name">{{ meal.name }}</div>
+                                            <div class="timeline-detail">
+                                                <div v-if="meal.address">📍 {{ meal.address }}</div>
+                                                <div v-if="meal.estimated_cost">💰 ¥{{ meal.estimated_cost }}</div>
+                                            </div>
+                                        </div>
+                                        <!-- 酒店 -->
+                                        <div v-if="day.hotel" class="timeline-item hotel">
+                                            <div class="timeline-time" style="color: #fbbf24;">🏨 住宿</div>
+                                            <div class="timeline-name">{{ day.hotel.name }}</div>
+                                            <div class="timeline-detail">
+                                                <div>📍 {{ day.hotel.address }}</div>
+                                                <div v-if="day.hotel.price_range">💰 {{ day.hotel.price_range }}</div>
+                                                <div v-if="day.hotel.rating">⭐ {{ day.hotel.rating }}</div>
+                                                <div v-if="day.hotel.estimated_cost">💵 ¥{{ day.hotel.estimated_cost }}/晚</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 预算 -->
+                            <div v-if="planResult.budget" class="budget-section animate-in">
+                                <div class="budget-title">💰 预算分析</div>
+                                <div class="budget-bar-item">
+                                    <div class="budget-bar-label"><span>🏛️ 景点门票</span><span>¥{{ planResult.budget.total_attractions }}</span></div>
+                                    <div class="budget-bar-track"><div class="budget-bar-fill attractions" :style="{ width: budgetPercent(planResult.budget.total_attractions, planResult.budget.total) + '%' }"></div></div>
+                                </div>
+                                <div class="budget-bar-item">
+                                    <div class="budget-bar-label"><span>🏨 酒店住宿</span><span>¥{{ planResult.budget.total_hotels }}</span></div>
+                                    <div class="budget-bar-track"><div class="budget-bar-fill hotels" :style="{ width: budgetPercent(planResult.budget.total_hotels, planResult.budget.total) + '%' }"></div></div>
+                                </div>
+                                <div class="budget-bar-item">
+                                    <div class="budget-bar-label"><span>🍽️ 餐饮</span><span>¥{{ planResult.budget.total_meals }}</span></div>
+                                    <div class="budget-bar-track"><div class="budget-bar-fill meals" :style="{ width: budgetPercent(planResult.budget.total_meals, planResult.budget.total) + '%' }"></div></div>
+                                </div>
+                                <div class="budget-bar-item">
+                                    <div class="budget-bar-label"><span>🚗 交通</span><span>¥{{ planResult.budget.total_transportation }}</span></div>
+                                    <div class="budget-bar-track"><div class="budget-bar-fill transport" :style="{ width: budgetPercent(planResult.budget.total_transportation, planResult.budget.total) + '%' }"></div></div>
+                                </div>
+                                <div class="budget-total">预估总费用：¥{{ planResult.budget.total }}</div>
+                            </div>
+
+                            <!-- 建议 -->
+                            <div v-if="planResult.overall_suggestions" style="margin-top: 20px; padding: 16px; background: rgba(99,102,241,0.08); border-radius: 12px; border: 1px solid rgba(99,102,241,0.15);">
+                                <div style="font-weight: 600; color: #a5b4fc; margin-bottom: 8px;">💡 旅行建议</div>
+                                <div style="font-size: 14px; color: #94a3b8; line-height: 1.7;">{{ planResult.overall_suggestions }}</div>
+                            </div>
+
+                            <!-- 操作按钮 -->
+                            <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+                                <el-button plain @click="saveTrip" style="--el-button-bg-color: rgba(255,255,255,0.06);">💾 保存行程</el-button>
+                                <el-button plain @click="exportTrip" style="--el-button-bg-color: rgba(255,255,255,0.06);">📤 导出</el-button>
+                            </div>
+                        </div>
+
+                        <div v-else class="empty-state">
+                            <svg width="80" height="80" viewBox="0 0 80 80" style="opacity:0.3;">
+                                <circle cx="40" cy="40" r="34" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="6,4"/>
+                                <text x="40" y="44" text-anchor="middle" fill="#475569" font-size="28">✈️</text>
+                            </svg>
+                            <div class="empty-state-text">开启您的智能旅行</div>
+                            <div class="empty-state-sub">填写左侧信息，点击「生成智能行程」即可开始</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- POI 搜索 -->
+            <div class="tab-content" :class="{ active: activeTab === 'poi' }">
+                <div class="trip-layout">
+                    <div>
+                        <div class="card animate-in">
+                            <div class="card-header"><span class="icon">🔍</span> POI 搜索</div>
+                            <el-input v-model="poiKeyword" placeholder="输入关键词，如：故宫、火锅、酒店" size="large"
+                                @keyup.enter="searchPOI" clearable
+                            />
+                            <div style="display: flex; gap: 10px; margin-top: 12px;">
+                                <el-input v-model="poiCity" placeholder="城市（默认：北京）" style="flex: 1;" size="large" />
+                                <el-button type="primary" @click="searchPOI" :loading="poiLoading" size="large"
+                                    style="--el-button-bg-color: #6366f1; --el-button-border-color: #6366f1;">
+                                    搜索
+                                </el-button>
+                            </div>
+                            <div style="margin-top: 16px;">
+                                <div style="font-size: 13px; color: #94a3b8; margin-bottom: 8px;">热门搜索：</div>
+                                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                    <el-tag v-for="tag in hotSearchTags" :key="tag" @click="poiKeyword = tag; searchPOI()"
+                                        style="cursor: pointer;" effect="dark">
+                                        {{ tag }}
+                                    </el-tag>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card animate-in" style="min-height: 500px;">
+                            <div class="card-header"><span class="icon">📋</span> 搜索结果</div>
+
+                            <div v-if="poiLoading" class="empty-state">
+                                <div class="empty-state-text">正在搜索…</div>
+                            </div>
+
+                            <div v-else-if="poiResults.length > 0">
+                                <div v-for="(poi, idx) in poiResults" :key="idx" class="poi-card animate-in" :style="{ animationDelay: idx * 0.04 + 's' }">
+                                    <div class="poi-card-icon">📍</div>
+                                    <div class="poi-card-info">
+                                        <div class="poi-card-name">{{ poi.name || poi }}</div>
+                                        <div v-if="poi.address" class="poi-card-addr">{{ poi.address }}</div>
+                                        <div v-if="poi.type || poi.category" class="poi-card-type">{{ poi.type || poi.category }}</div>
+                                    </div>
+                                    <el-button v-if="poi.id" size="small" plain @click="getPoiDetail(poi.id)" style="--el-button-text-color: #818cf8; flex-shrink: 0;">
+                                        详情
+                                    </el-button>
+                                </div>
+                            </div>
+
+                            <div v-else class="empty-state">
+                                <div class="empty-state-text">🔍 输入关键词开始搜索</div>
+                                <div class="empty-state-sub">支持搜索景点、餐厅、酒店、商场等</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 路线规划 -->
+            <div class="tab-content" :class="{ active: activeTab === 'route' }">
+                <div class="trip-layout">
+                    <div>
+                        <div class="card animate-in">
+                            <div class="card-header"><span class="icon">🗺️</span> 路线规划</div>
+                            <div class="form-item">
+                                <label class="form-label">起点地址</label>
+                                <el-input v-model="routeForm.origin_address" placeholder="输入起点地址" size="large" />
+                            </div>
+                            <div class="form-item">
+                                <label class="form-label">终点地址</label>
+                                <el-input v-model="routeForm.destination_address" placeholder="输入终点地址" size="large" />
+                            </div>
+                            <div class="form-item">
+                                <label class="form-label">路线类型</label>
+                                <el-select v-model="routeForm.route_type" style="width: 100%" size="large">
+                                    <el-option label="🚶 步行" value="walking" />
+                                    <el-option label="🚗 驾车" value="driving" />
+                                    <el-option label="🚌 公交" value="transit" />
+                                </el-select>
+                            </div>
+                            <div v-if="routeForm.route_type === 'transit'">
+                                <div class="form-item">
+                                    <label class="form-label">所在城市</label>
+                                    <el-input v-model="routeForm.origin_city" placeholder="输入城市" size="large" />
+                                </div>
+                            </div>
+                            <el-button @click="getRoute" :loading="routeLoading" size="large" style="width: 100%; margin-top: 8px; --el-button-bg-color: #10b981; --el-button-border-color: #10b981; --el-button-text-color: white;" type="success">
+                                🧭 开始规划
+                            </el-button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="card animate-in" style="min-height: 400px;">
+                            <div class="card-header"><span class="icon">📊</span> 路线结果</div>
+
+                            <div v-if="routeLoading" class="empty-state">
+                                <div class="empty-state-text">正在规划路线…</div>
+                            </div>
+
+                            <div v-else-if="routeResult" class="route-result animate-in">
+                                <div v-if="routeResult.distance" class="route-stat">
+                                    <div class="route-stat-item">
+                                        <div class="route-stat-value">{{ (routeResult.distance / 1000).toFixed(1) }} km</div>
+                                        <div class="route-stat-label">总距离</div>
+                                    </div>
+                                    <div class="route-stat-item">
+                                        <div class="route-stat-value">{{ Math.floor(routeResult.duration / 60) }} 分钟</div>
+                                        <div class="route-stat-label">预计时间</div>
+                                    </div>
+                                </div>
+                                <pre v-if="typeof routeResult === 'string'" style="font-size: 13px; color: #94a3b8; white-space: pre-wrap; margin-top: 12px; line-height: 1.7;">{{ routeResult }}</pre>
+                                <pre v-else style="font-size: 13px; color: #94a3b8; white-space: pre-wrap; margin-top: 12px; line-height: 1.7;">{{ JSON.stringify(routeResult, null, 2) }}</pre>
+                            </div>
+
+                            <div v-else class="empty-state">
+                                <div class="empty-state-text">🗺️ 输入起点和终点开始规划</div>
+                                <div class="empty-state-sub">支持步行、驾车、公交三种出行方式</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 天气查询 -->
+            <div class="tab-content" :class="{ active: activeTab === 'weather' }">
+                <div class="card animate-in">
+                    <div class="card-header"><span class="icon">🌤️</span> 天气查询</div>
+                    <div style="display: flex; gap: 12px; max-width: 500px;">
+                        <el-input v-model="weatherCity" placeholder="输入城市名称，如：杭州" size="large"
+                            @keyup.enter="getWeather" style="flex: 1;" />
+                        <el-button type="primary" @click="getWeather" :loading="weatherLoading" size="large"
+                            style="--el-button-bg-color: #6366f1; --el-button-border-color: #6366f1;">
+                            查询
+                        </el-button>
+                    </div>
+
+                    <div v-if="weatherResult" class="weather-grid animate-in" style="margin-top: 20px; max-width: 600px;">
+                        <div class="weather-card" style="grid-column: 1 / -1; text-align: left; display: flex; flex-direction: row; align-items: center; justify-content: space-around;">
+                            <div style="text-align: center;">
+                                <div style="font-size: 14px; color: #94a3b8;">{{ weatherResult.city || weatherCity }}</div>
+                                <div class="weather-icon" style="font-size: 48px;">🌤️</div>
+                                <div class="weather-temp" style="font-size: 32px;">{{ weatherResult.temperature }}°C</div>
+                                <div class="weather-desc">{{ weatherResult.weather }}</div>
+                            </div>
+                            <div style="text-align: left; color: #94a3b8; font-size: 14px; line-height: 2;">
+                                <div>🌬️ 风向：{{ weatherResult.winddirection }}</div>
+                                <div>💨 风力：{{ weatherResult.windpower }} 级</div>
+                                <div>💧 湿度：{{ weatherResult.humidity }}%</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div v-if="!weatherLoading && !weatherResult" class="empty-state">
+                        <div class="empty-state-text" style="padding: 40px 0;">输入城市名称查询实时天气</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="tab-content" :class="{ active: activeTab === 'history' }">
+                <div class="card animate-in">
+                    <div class="card-header"><span class="icon">📋</span> 历史行程记录</div>
+
+                    <div v-if="tripHistory.length > 0">
+                        <div v-for="(trip, idx) in tripHistory" :key="idx" class="history-item">
+                            <div style="flex: 1;" @click="loadHistoryTrip(trip)">
+                                <div class="history-city">{{ trip.city }}</div>
+                                <div class="history-date">{{ trip.start_date }} — {{ trip.end_date }} · {{ trip.travel_days }}天</div>
+                            </div>
+                            <el-button size="small" plain @click="deleteHistory(idx)" type="danger"
+                                style="--el-button-text-color: #f87171; flex-shrink: 0;">
+                                删除
+                            </el-button>
+                        </div>
+                    </div>
+
+                    <div v-else class="empty-state">
+                        <div class="empty-state-text">📭 暂无历史记录</div>
+                        <div class="empty-state-sub">生成的行程会自动保存在这里</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted, watch, computed } = Vue;
+        const { ElMessage, ElMessageBox } = ElementPlus;
+
+        const app = createApp({
+            setup() {
+                const BASE_URL = window.location.origin;
+                const STORAGE_KEY = 'trip_history';
+
+                const activeTab = ref('plan');
+                const isHealthy = ref(false);
+                const loading = ref(false);
+                const poiLoading = ref(false);
+                const routeLoading = ref(false);
+                const weatherLoading = ref(false);
+
+                // 行程规划
+                const form = ref({
+                    city: '',
+                    start_date: '',
+                    end_date: '',
+                    travel_days: 3,
+                    transportation: '公共交通',
+                    accommodation: '经济型酒店',
+                    preferences: [],
+                    free_text_input: ''
+                });
+                const planResult = ref(null);
+                const expandedDays = ref({});
+
+                // POI
+                const poiKeyword = ref('');
+                const poiCity = ref('北京');
+                const poiResults = ref([]);
+                const hotSearchTags = ['故宫', '博物馆', '公园', '美食', '酒店', '商场', '地铁站'];
+
+                // 路线
+                const routeForm = ref({
+                    origin_address: '',
+                    destination_address: '',
+                    origin_city: '',
+                    route_type: 'walking'
+                });
+                const routeResult = ref(null);
+
+                // 天气
+                const weatherCity = ref('');
+                const weatherResult = ref(null);
+
+                // 历史
+                const tripHistory = ref(loadHistory());
+
+                // 计算总景点数
+                const totalAttractions = computed(() => {
+                    if (!planResult.value || !planResult.value.days) return 0;
+                    return planResult.value.days.reduce((sum, day) => sum + (day.attractions ? day.attractions.length : 0), 0);
+                });
+
+                // 预算百分比
+                const budgetPercent = (value, total) => {
+                    if (!total || total === 0) return 0;
+                    return Math.min((value / total) * 100, 100);
+                };
+
+                // ============ API 调用 ============
+                const checkHealth = async () => {
+                    try {
+                        const res = await fetch(`${BASE_URL}/health`);
+                        isHealthy.value = res.ok;
+                    } catch { isHealthy.value = false; }
+                };
+
+                const generatePlan = async () => {
+                    if (!form.value.city) { ElMessage.warning('请输入目的地城市'); return; }
+                    if (!form.value.start_date || !form.value.end_date) { ElMessage.warning('请选择起止日期'); return; }
+
+                    loading.value = true;
+                    planResult.value = null;
+                    expandedDays.value = {};
+
+                    try {
+                        const res = await fetch(`${BASE_URL}/api/trip/plan`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(form.value)
+                        });
+                        if (!res.ok) {
+                            const err = await res.json().catch(() => ({}));
+                            throw new Error(err.detail || `请求失败 (${res.status})`);
+                        }
+                        const response = await res.json();
+                        if (response.success && response.data) {
+                            planResult.value = typeof response.data === 'string'
+                                ? JSON.parse(response.data)
+                                : response.data;
+                            // 默认展开所有天
+                            if (planResult.value.days) {
+                                const expanded = {};
+                                planResult.value.days.forEach((d, i) => { expanded[i] = true; });
+                                expandedDays.value = expanded;
+                            }
+                            ElMessage.success('行程规划生成成功');
+                            // 自动保存到历史
+                            saveToHistory();
+                            activeTab.value = 'plan';
+                        } else {
+                            throw new Error(response.message || '生成失败');
+                        }
+                    } catch (e) {
+                        ElMessage.error(`生成失败：${e.message}`);
+                    } finally {
+                        loading.value = false;
+                    }
+                };
+
+                const toggleDay = (idx) => {
+                    expandedDays.value = { ...expandedDays.value, [idx]: !expandedDays.value[idx] };
+                };
+
+                // POI
+                const searchPOI = async () => {
+                    if (!poiKeyword.value) { ElMessage.warning('请输入搜索关键词'); return; }
+                    poiLoading.value = true;
+                    poiResults.value = [];
+                    try {
+                        const res = await fetch(
+                            `${BASE_URL}/api/poi/search?keywords=${encodeURIComponent(poiKeyword.value)}&city=${encodeURIComponent(poiCity.value || '北京')}`
+                        );
+                        if (!res.ok) throw new Error('搜索失败');
+                        const data = await res.json();
+                        if (data.success && data.data) {
+                            const resultData = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
+                            if (Array.isArray(resultData)) {
+                                poiResults.value = resultData;
+                            } else if (resultData.pois) {
+                                poiResults.value = resultData.pois;
+                            } else {
+                                poiResults.value = [resultData];
+                            }
+                            ElMessage.success(`找到 ${poiResults.value.length} 个结果`);
+                        }
+                    } catch (e) {
+                        ElMessage.error('POI 搜索失败');
+                    } finally {
+                        poiLoading.value = false;
+                    }
+                };
+
+                const getPoiDetail = async (poiId) => {
+                    try {
+                        const res = await fetch(`${BASE_URL}/api/poi/detail/${poiId}`);
+                        const data = await res.json();
+                        if (data.success) {
+                            ElMessageBox.alert(JSON.stringify(data.data, null, 2), 'POI 详情', { confirmButtonText: '关闭' });
+                        }
+                    } catch { ElMessage.error('获取详情失败'); }
+                };
+
+                // 路线
+                const getRoute = async () => {
+                    if (!routeForm.value.origin_address || !routeForm.value.destination_address) {
+                        ElMessage.warning('请输入起点和终点');
+                        return;
+                    }
+                    routeLoading.value = true;
+                    routeResult.value = null;
+                    try {
+                        const res = await fetch(`${BASE_URL}/api/map/route`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(routeForm.value)
+                        });
+                        if (!res.ok) throw new Error('查询失败');
+                        const data = await res.json();
+                        if (data.success && data.data) {
+                            routeResult.value = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
+                            ElMessage.success('路线规划成功');
+                        }
+                    } catch (e) {
+                        ElMessage.error('路线查询失败');
+                    } finally {
+                        routeLoading.value = false;
+                    }
+                };
+
+                // 天气
+                const getWeather = async () => {
+                    if (!weatherCity.value) { ElMessage.warning('请输入城市名称'); return; }
+                    weatherLoading.value = true;
+                    weatherResult.value = null;
+                    try {
+                        const res = await fetch(`${BASE_URL}/api/map/weather?city=${encodeURIComponent(weatherCity.value)}`);
+                        if (!res.ok) throw new Error('查询失败');
+                        const data = await res.json();
+                        if (data.success && data.data) {
+                            weatherResult.value = typeof data.data === 'string' ? JSON.parse(data.data) : data.data;
+                        }
+                    } catch (e) {
+                        ElMessage.error('天气查询失败');
+                    } finally {
+                        weatherLoading.value = false;
+                    }
+                };
+
+                // ============ 历史记录 ============
+                function loadHistory() {
+                    try {
+                        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+                    } catch { return []; }
+                }
+
+                function saveHistory() {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(tripHistory.value));
+                }
+
+                const saveToHistory = () => {
+                    if (!planResult.value) return;
+                    const record = {
+                        city: planResult.value.city,
+                        start_date: planResult.value.start_date,
+                        end_date: planResult.value.end_date,
+                        travel_days: planResult.value.days ? planResult.value.days.length : 0,
+                        data: planResult.value,
+                        savedAt: new Date().toISOString()
+                    };
+                    // 去重
+                    tripHistory.value = tripHistory.value.filter(t =>
+                        !(t.city === record.city && t.start_date === record.start_date)
+                    );
+                    tripHistory.value.unshift(record);
+                    if (tripHistory.value.length > 20) tripHistory.value = tripHistory.value.slice(0, 20);
+                    saveHistory();
+                };
+
+                const saveTrip = () => {
+                    saveToHistory();
+                    ElMessage.success('行程已保存到历史记录');
+                };
+
+                const loadHistoryTrip = (trip) => {
+                    planResult.value = trip.data;
+                    const expanded = {};
+                    if (planResult.value.days) {
+                        planResult.value.days.forEach((d, i) => { expanded[i] = true; });
+                    }
+                    expandedDays.value = expanded;
+                    activeTab.value = 'plan';
+                };
+
+                const deleteHistory = (idx) => {
+                    tripHistory.value.splice(idx, 1);
+                    saveHistory();
+                };
+
+                const exportTrip = () => {
+                    if (!planResult.value) return;
+                    const blob = new Blob([JSON.stringify(planResult.value, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `trip_${planResult.value.city}_${planResult.value.start_date}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    ElMessage.success('行程已导出');
+                };
+
+                // ============ 工具函数 ============
+                const formatDate = (d) => {
+                    if (!d) return '';
+                    const parts = d.split('-');
+                    return parts.length === 3 ? `${parts[1]}/${parts[2]}` : d;
+                };
+
+                const getWeatherIcon = (weather) => {
+                    const w = (weather || '').toLowerCase();
+                    if (w.includes('晴')) return '☀️';
+                    if (w.includes('云')) return '⛅';
+                    if (w.includes('雨')) return '🌧️';
+                    if (w.includes('雪')) return '❄️';
+                    if (w.includes('阴')) return '☁️';
+                    return '🌤️';
+                };
+
+                const getTimeSlot = (idx) => {
+                    const slots = ['09:00 上午', '13:00 下午', '16:00 傍晚'];
+                    return slots[Math.min(idx, slots.length - 1)];
+                };
+
+                const getMealLabel = (type) => {
+                    const map = { breakfast: '🌅 早餐', lunch: '☀️ 午餐', dinner: '🌙 晚餐', snack: '🍿 小吃' };
+                    return map[type] || type;
+                };
+
+                // ============ 日期自动计算天数 ============
+                watch([() => form.value.start_date, () => form.value.end_date], ([start, end]) => {
+                    if (start && end) {
+                        const s = new Date(start);
+                        const e = new Date(end);
+                        if (e >= s) {
+                            const diff = Math.ceil((e - s) / (1000 * 60 * 60 * 24)) + 1;
+                            form.value.travel_days = Math.max(1, Math.min(diff, 30));
+                        }
+                    }
+                });
+
+                // ============ 初始化 ============
+                onMounted(() => {
+                    checkHealth();
+                    setInterval(checkHealth, 15000);
+                });
+
+                return {
+                    activeTab, isHealthy, loading, poiLoading, routeLoading, weatherLoading,
+                    form, planResult, expandedDays, totalAttractions, budgetPercent,
+                    poiKeyword, poiCity, poiResults, hotSearchTags,
+                    routeForm, routeResult,
+                    weatherCity, weatherResult,
+                    tripHistory,
+                    checkHealth, generatePlan, toggleDay,
+                    searchPOI, getPoiDetail,
+                    getRoute, getWeather,
+                    saveTrip, loadHistoryTrip, deleteHistory, exportTrip,
+                    formatDate, getWeatherIcon, getTimeSlot, getMealLabel,
+                };
+            }
+        });
+
+        app.use(ElementPlus);
+        app.mount('#app');
+    </script>
+</body>
+</html>
